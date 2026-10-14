@@ -1,6 +1,7 @@
 import { db } from "../config/database.js";
 import bcrypt from "bcrypt";
 import { createToken } from "../middleware/authentication.js";
+import { issueVerification } from "../services/verificationService.js";
 
 export const postUser = async (req, res) => {
     try {
@@ -10,6 +11,14 @@ export const postUser = async (req, res) => {
 
 
         const [result] = await db.execute(sql, [name, email, hash]);
+
+        // Email verification: the account exists even if the email fails to send
+        // (the user can ask for a new link through /resend-verification).
+        try {
+            await issueVerification({ id: result.insertId, name, email });
+        } catch (mailError) {
+            console.error("Could not send verification email:", mailError.message);
+        }
 
         console.log("User registered successfully");
         return res.status(201).json({ success: true, message: "User registered successfully", userId: result.insertId });
@@ -40,6 +49,13 @@ export const getUser = async (req, res) => {
         if (!passwordCorrect) {
             return res.status(401).json({
                 error: "Email or password is incorrect"
+            });
+        }
+
+        if (!user.email_verified) {
+            return res.status(403).json({
+                error: "Email not verified. Check your inbox or request a new verification link.",
+                code: "EMAIL_NOT_VERIFIED"
             });
         }
 
