@@ -54,7 +54,7 @@ export const getUser = async (req, res) => {
 
         if (!user.email_verified) {
             return res.status(403).json({
-                error: "Email not verified. Check your inbox or request a new verification link.",
+                error: `Email not verified. Check your inbox or request a new link at ${process.env.FRONTEND_URL}/resend-verification`,
                 code: "EMAIL_NOT_VERIFIED"
             });
         }
