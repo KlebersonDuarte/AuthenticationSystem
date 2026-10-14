@@ -1,0 +1,207 @@
+name: CI - AutenticationSystem
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-auth-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  frontend:
+    name: Frontend (lint + build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+      - name: Guardar o build do frontend
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  backend:
+    name: Backend (sintaxe + teste completo com MySQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: AuthenticationSystem
+        ports:
+          - 3306:3306
+
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PORT: 3000
+      FRONTEND_URL: http://localhost:5173
+      JWT_SECRET: segredo-de-teste-do-ci-so-para-este-job
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ci_root_password
+      DB_NAME: AuthenticationSystem
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Checar a sintaxe de todos os arquivos .js
+        run: find . -name node_modules -prune -o -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Auditoria de segurança das dependências (só avisa)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+
+      - name: Criar a tabela users
+        run: |
+          node --input-type=module <<'JS'
+          import mysql from "mysql2/promise";
+
+          const config = {
+            host: process.env.DB_HOST,
+            port: Number(process.env.DB_PORT),
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
+            database: process.env.DB_NAME,
+          };
+
+          // O MySQL pode demorar alguns segundos para aceitar conexões:
+          // tenta por até ~60 s antes de desistir.
+          let conn;
+          for (let tentativa = 1; tentativa <= 30; tentativa++) {
+            try {
+              conn = await mysql.createConnection(config);
+              break;
+            } catch (erro) {
+              if (tentativa === 30) throw erro;
+              await new Promise((resolve) => setTimeout(resolve, 2000));
+            }
+          }
+
+          await conn.execute("DROP TABLE IF EXISTS users");
+          await conn.execute(`
+            CREATE TABLE users (
+              id_usuario INT AUTO_INCREMENT PRIMARY KEY,
+              nome_usuario VARCHAR(120) NOT NULL,
+              email_usuario VARCHAR(255) NOT NULL UNIQUE,
+              senha_usuario VARCHAR(255) NOT NULL,
+              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )`);
+          await conn.end();
+          console.log("Tabela users criada");
+          JS
+
+      - name: Teste completo do backend (cadastro, login, cookie, dashboard, logout)
+        run: |
+          set -euo pipefail
+
+          # Sobe o backend em segundo plano (node direto, sem o nodemon do npm start).
+          node index.js > /tmp/node-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          # Espera o servidor responder (até 30 s).
+          for _ in $(seq 1 30); do
+            curl -s -o /dev/null "http://127.0.0.1:${PORT}/" && break
+            sleep 1
+          done
+
+          BASE="http://127.0.0.1:${PORT}"
+          JSON='Content-Type: application/json'
+
+          fail() {
+            echo "::error::$1"
+            echo "--- log do servidor ---"
+            cat /tmp/node-server.log
+            exit 1
+          }
+
+          echo "1) Cadastro (esperado 201)"
+          CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/register" -H "$JSON" \
+            -d '{"name":"Teste CI","email":"ci@example.com","password":"senha123"}')
+          [ "$CODE" = "201" ] || fail "Cadastro devolveu $CODE: $(cat /tmp/r.json)"
+
+          echo "2) Login com senha errada (esperado 401)"
+          CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/login" -H "$JSON" \
+            -d '{"email":"ci@example.com","password":"errada"}')
+          [ "$CODE" = "401" ] || fail "Login com senha errada devolveu $CODE: $(cat /tmp/r.json)"
+
+          echo "3) Login correto (esperado 200 + cookie access_token HttpOnly)"
+          CODE=$(curl -s -D /tmp/headers.txt -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/login" -H "$JSON" \
+            -d '{"email":"ci@example.com","password":"senha123"}')
+          [ "$CODE" = "200" ] || fail "Login devolveu $CODE: $(cat /tmp/r.json)"
+          COOKIE_LINE=$(grep -i '^set-cookie: access_token=' /tmp/headers.txt || true)
+          [ -n "$COOKIE_LINE" ] || fail "Login não devolveu o cookie access_token"
+          echo "$COOKIE_LINE" | grep -qi 'HttpOnly' || fail "Cookie sem HttpOnly"
+          TOKEN=$(echo "$COOKIE_LINE" | sed -E 's/^[^=]+=([^;]+);.*/\1/' | tr -d '\r')
+
+          echo "4) Dashboard sem cookie (esperado 401)"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/dashboard")
+          [ "$CODE" = "401" ] || fail "Dashboard sem cookie devolveu $CODE"
+
+          echo "5) Dashboard com cookie (esperado 200 e o e-mail do usuário)"
+          CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' "$BASE/dashboard" -H "Cookie: access_token=$TOKEN")
+          [ "$CODE" = "200" ] || fail "Dashboard com cookie devolveu $CODE: $(cat /tmp/r.json)"
+          jq -e '.user.email == "ci@example.com"' /tmp/r.json > /dev/null || fail "Dashboard não trouxe o usuário: $(cat /tmp/r.json)"
+
+          echo "6) Logout (esperado 200)"
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/logout")
+          [ "$CODE" = "200" ] || fail "Logout devolveu $CODE"
+
+          echo "Fluxo completo do backend OK"
