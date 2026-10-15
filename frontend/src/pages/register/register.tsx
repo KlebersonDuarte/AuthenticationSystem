@@ -48,7 +48,7 @@ function Register() {
           confirmPassword: "",
         });
 
-        navigate("/login");
+        navigate("/check-email", { state: { email: formData.userEmail } });
       }
     } catch (error) {
       alert("Error occurred while creating account: " + error);
