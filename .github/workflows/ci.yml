@@ -146,7 +146,7 @@ jobs:
 
           echo "1) Cadastro (esperado 201)"
           CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/register" -H "$JSON" \
-            -d '{"name":"Teste CI","email":"ci@example.com","password":"senha123"}')
+            -d '{"name":"Teste CI","email":"ci@example.com","password":"Senha1234"}')
           [ "$CODE" = "201" ] || fail "Cadastro devolveu $CODE: $(cat /tmp/r.json)"
 
           echo "2) Login com senha errada (esperado 401)"
@@ -156,7 +156,7 @@ jobs:
 
           echo "2.1) Login antes de verificar o e-mail (esperado 403)"
           CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/login" -H "$JSON" \
-            -d '{"email":"ci@example.com","password":"senha123"}')
+            -d '{"email":"ci@example.com","password":"Senha1234"}')
           [ "$CODE" = "403" ] || fail "Login sem verificar devolveu $CODE: $(cat /tmp/r.json)"
 
           echo "2.2) Verificar o e-mail (o link aparece no log do servidor, sem SMTP)"
@@ -168,7 +168,7 @@ jobs:
 
           echo "3) Login correto (esperado 200 + cookie access_token HttpOnly)"
           CODE=$(curl -s -D /tmp/headers.txt -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/login" -H "$JSON" \
-            -d '{"email":"ci@example.com","password":"senha123"}')
+            -d '{"email":"ci@example.com","password":"Senha1234"}')
           [ "$CODE" = "200" ] || fail "Login devolveu $CODE: $(cat /tmp/r.json)"
           COOKIE_LINE=$(grep -i '^set-cookie: access_token=' /tmp/headers.txt || true)
           [ -n "$COOKIE_LINE" ] || fail "Login não devolveu o cookie access_token"
@@ -204,7 +204,6 @@ jobs:
         run: |
           cat > .env <<'ENV'
           MYSQL_ROOT_PASSWORD=ci_root_password
-          MYSQL_USER=auth
           MYSQL_PASSWORD=ci_password
           JWT_SECRET=segredo-de-teste-do-ci-so-para-este-job
           FRONTEND_URL=http://localhost:5173
