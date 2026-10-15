@@ -1,3 +1,4 @@
+import "dotenv/config"; // same .env the app reads (real environment variables win)
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -15,7 +16,7 @@ delete process.env.SMTP_HOST; // use the in-memory outbox instead of a real mail
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
 const email = `test-${Date.now()}@example.com`;
-const password = "senha123";
+const password = "Senha1234";
 
 let db;
 let outbox;
@@ -36,6 +37,7 @@ before(async () => {
     // Create the schema the same way a real install does
     const connection = await mysql.createConnection({
         host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT) || 3306,
         user: process.env.DB_USER,
         password: process.env.DB_PASSWORD,
         multipleStatements: true
@@ -58,6 +60,27 @@ after(async () => {
 test("GET /health reports the API and the database are up", async () => {
     const res = await fetch(`${BASE}/health`);
     assert.equal(res.status, 200);
+});
+
+test("registration rejects passwords that break the rules", async () => {
+    const cases = {
+        "Ab1": "at least 8 characters",
+        "senha1234": "one uppercase letter",
+        "SENHA1234": "one lowercase letter",
+        "SenhaForte": "one number",
+        [`Aa1${"x".repeat(70)}`]: "at most 64 characters"
+    };
+
+    for (const [weak, expectedMessage] of Object.entries(cases)) {
+        const res = await post("/register", { name: "Teste", email: `weak-${Date.now()}@example.com`, password: weak });
+        const body = await res.json();
+
+        assert.equal(res.status, 400, `"${weak.slice(0, 12)}" should be rejected`);
+        assert.equal(body.code, "WEAK_PASSWORD");
+        assert.match(body.error, new RegExp(expectedMessage));
+    }
+
+    assert.equal((await post("/register", { name: "Teste", email: "x@example.com" })).status, 400);
 });
 
 test("registering sends a verification email with a link", async () => {
@@ -132,11 +155,30 @@ test("an expired link is rejected with a clear message", async () => {
     await db.execute("UPDATE email_verification_tokens SET expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR)");
 });
 
-test("a valid link verifies the email (and opening it twice is fine)", async () => {
-    const token = lastToken();
+let autoLoginCookie;
 
-    assert.equal((await post("/verify-email", { token })).status, 200);
-    assert.equal((await post("/verify-email", { token })).status, 200);
+test("the first valid link verifies the email AND signs the user in", async () => {
+    const res = await post("/verify-email", { token: lastToken() });
+    assert.equal(res.status, 200);
+
+    const body = await res.json();
+    assert.equal(body.loggedIn, true);
+
+    const cookie = res.headers.get("set-cookie");
+    assert.match(cookie, /access_token=/);
+    assert.match(cookie, /HttpOnly/i);
+    autoLoginCookie = cookie.split(";")[0];
+
+    const dashboard = await fetch(`${BASE}/dashboard`, { headers: { Cookie: autoLoginCookie } });
+    assert.equal(dashboard.status, 200);
+    assert.equal((await dashboard.json()).user.email, email);
+});
+
+test("opening the same link again is fine but does NOT sign anyone in", async () => {
+    const res = await post("/verify-email", { token: lastToken() });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).loggedIn, false);
+    assert.equal(res.headers.get("set-cookie"), null);
 });
 
 test("after verification the user can log in and open the dashboard", async () => {
