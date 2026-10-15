@@ -30,6 +30,7 @@ jobs:
 
     permissions:
       contents: write
+      packages: write
     env:
 
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -64,6 +65,21 @@ jobs:
             --output="release/backend-${TAG}.zip" HEAD:backend
 
           ls -lh release
+
+      - name: Publicar as imagens Docker no GitHub Container Registry
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+          # Nomes de imagem precisam estar em minúsculas
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+
+          for SERVICE in backend frontend; do
+            IMAGE="ghcr.io/${OWNER}/authenticationsystem-${SERVICE}"
+            docker build -t "${IMAGE}:${TAG}" -t "${IMAGE}:latest" "./${SERVICE}"
+            docker push "${IMAGE}:${TAG}"
+            docker push "${IMAGE}:latest"
+          done
 
       - name: Publicar a Release no GitHub
         env:
