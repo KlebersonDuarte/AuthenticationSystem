@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test --test-force-exit tests/*.test.js",
+    "test": "node --test --test-force-exit --test-concurrency=1 tests/*.test.js",
     "start": "nodemon index.js",
     "lint": "eslint ."
   },

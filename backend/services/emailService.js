@@ -79,6 +79,32 @@ export const sendVerificationEmail = async ({ name, email, token }) => {
     });
 };
 
+export const sendPasswordResetEmail = async ({ name, email, token }) => {
+    const link = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
+
+    await sendMail({
+        to: email,
+        subject: "Reset your password",
+        text: `Hi ${name},\n\nSomeone asked to reset the password of your account. To choose a new one, open this link (valid for 1 hour):\n${link}\n\nIf it was not you, ignore this message: your password stays the same.`,
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto; color: #111827;">
+                <h2>Reset your password</h2>
+                <p>Hi ${escapeHtml(name)},</p>
+                <p>Someone asked to reset the password of your account. The link is valid for 1 hour.</p>
+                <p>
+                    <a href="${link}"
+                       style="display: inline-block; padding: 12px 20px; background: #2563eb; color: #ffffff; border-radius: 8px; text-decoration: none; font-weight: bold;">
+                        Choose a new password
+                    </a>
+                </p>
+                <p style="font-size: 13px; color: #6b7280;">
+                    If the button does not work, copy this link into your browser:<br>${link}
+                </p>
+                <p style="font-size: 13px; color: #6b7280;">If it was not you, ignore this message: your password stays the same.</p>
+            </div>`
+    });
+};
+
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, (char) => ({
         "&": "&amp;",
