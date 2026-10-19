@@ -41,6 +41,8 @@ Vite embeds `VITE_*` variables **when it builds**. After changing the value, res
 | `/check-email`         | `pages/checkEmail`                  | "We sent you a link" screen with a resend button (60 s cooldown)                     |
 | `/verify-email?token=` | `pages/verifyEmail`                 | Confirms the link. The first time it also signs the user in and goes to `/dashboard` |
 | `/resend-verification` | `pages/resendVerification`          | Asks for an email and sends a new link                                               |
+| `/forgot-password`     | `pages/forgotPassword`              | Asks for the email and sends a reset link (the answer never says if the account exists) |
+| `/reset-password?token=` | `pages/resetPassword`             | New password + confirmation with the live checklist; then goes to `/login`           |
 | `/login`               | `pages/login`                       | Sign-in form                                                                         |
 | `/dashboard`           | `pages/dashboard`                   | Protected page, shows the user and a Sign Out button                                 |
 

@@ -8,11 +8,12 @@ Users register, **confirm their email address through a verification link** (whi
 
 ## Features
 
-- User registration with password hashing (bcrypt) and **password rules** (8-64 characters, lowercase, uppercase and a number) with a live checklist
+- User registration with password hashing (bcrypt) and **password rules** (8-64 characters, lowercase, uppercase, a number and a special character) with a live checklist
 - **Email verification**: a link is emailed on sign-up and login is blocked until it is confirmed
 - A **"check your email" screen** after sign-up, with a resend button
 - Opening the verification link **signs the user in automatically**
 - Verification links expire after 24 hours, are stored hashed and can be re-requested
+- **Forgot password**: a reset link by email (valid for 1 hour, single use), with the same password rules for the new password
 - Login with JWT in an HTTP-only cookie (1 hour)
 - Protected dashboard and logout
 - Docker setup (MySQL, API, frontend and a development mailbox)
@@ -41,6 +42,26 @@ Email with a link ──►  http://localhost:5173/verify-email?token=...
 - The **first** confirmation also signs the user in (it proves access to the inbox). Opening the same link again only answers "already verified": it never creates a session, so a forwarded or leaked link cannot be reused to log in.
 - The token is confirmed with a `POST` (not a `GET`), so email scanners that "click" links cannot consume it by accident. Opening the same link twice is harmless.
 - `POST /resend-verification` sends a new link (previous links stop working). It has a 60 second cooldown and always answers the same way, so it cannot be used to discover which emails are registered.
+
+## How "forgot password" works
+
+```text
+/login ──► "Forgot your password?" ──► /forgot-password   (enter the email)
+   │  POST /forgot-password                    always answers 200, whether or not the account exists
+   ▼
+Email with a link ──►  http://localhost:5173/reset-password?token=...   (valid for 1 hour)
+                                   │
+                                   │  POST /reset-password { token, password }
+                                   ▼
+                    new password saved ──► /login
+```
+
+- The answer of `POST /forgot-password` is the same for known and unknown emails, and it is sent **before** the email work is done, so neither the content nor the response time reveals which accounts exist.
+- Limited to one email per minute per account. A new link replaces the previous one.
+- The token is 256 bits of randomness, only its hash is stored, and it works **once**.
+- The new password follows the same rules as a new account's password (checked before the token is consumed).
+- Opening the link also proves the user owns the inbox, so an unverified email becomes verified.
+- After a reset the user signs in again; the reset itself does not log anyone in.
 
 ## Tech stack
 
@@ -179,12 +200,14 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 | POST   | `/register`            | Creates a user and emails a verification link (`400` + `WEAK_PASSWORD` if the password breaks the rules) |
 | POST   | `/verify-email`        | Confirms the email with `{ "token": "..." }`; the first time it also signs the user in (`loggedIn: true`) |
 | POST   | `/resend-verification` | Sends a new link with `{ "email": "..." }`           |
+| POST   | `/forgot-password`     | Emails a password reset link (always answers `200`)  |
+| POST   | `/reset-password`      | Sets a new password with `{ "token": "...", "password": "..." }` |
 | POST   | `/login`               | Logs in (requires a verified email)                  |
 | GET    | `/dashboard`           | Returns the authenticated user's data                |
 | POST   | `/logout`              | Ends the current session                             |
 | GET    | `/health`              | Checks the API and the database connection           |
 
-Frontend routes: `/`, `/register`, `/check-email`, `/verify-email`, `/resend-verification`, `/login`, `/dashboard`.
+Frontend routes: `/`, `/register`, `/check-email`, `/verify-email`, `/resend-verification`, `/forgot-password`, `/reset-password`, `/login`, `/dashboard`.
 
 ### Password rules
 
@@ -192,6 +215,7 @@ Applied to **new accounts** (login never applies them, so older passwords keep w
 
 - 8 to 64 characters
 - at least one lowercase letter, one uppercase letter and one number
+- at least one special character (anything that is not a letter, a number or a space, such as `! @ # $ % & *`)
 
 The rules live in `backend/services/passwordPolicy.js` and `frontend/src/utils/password.ts`. Keep both files in sync.
 
@@ -226,7 +250,8 @@ AutenticationSystem/
 │   ├── src/
 │   │   ├── components/           # PasswordRequirements checklist
 │   │   ├── pages/                # home, login, register, dashboard,
-│   │   │                         # checkEmail, verifyEmail, resendVerification
+│   │   │                         # checkEmail, verifyEmail, resendVerification,
+│   │   │                         # forgotPassword, resetPassword
 │   │   ├── services/api.ts
 │   │   ├── utils/password.ts     # password rules
 │   │   ├── App.tsx
@@ -250,8 +275,20 @@ AutenticationSystem/
 - Verification tokens are 256 bits of randomness and only their hash is stored.
 - Passwords must meet minimum strength rules when the account is created.
 - The verification link signs the user in only once, so it cannot become a reusable login link.
+- Reset links expire in 1 hour, work once, and the "forgot password" answer never reveals whether an email is registered.
 - Database queries are parameterized.
 - Containers run as a non-root user (API) and the production build only installs production dependencies.
+
+## Upgrading an existing database
+
+Nothing to do for the "forgot password" feature: when the API starts, it creates the token tables that are missing (`CREATE TABLE IF NOT EXISTS`, which never touches existing data). If your database is **older than email verification** (no `users.email_verified` column), the API stops with a clear message; run `backend/config/migrations/001_email_verification.sql` once. The migrations are in `backend/config/migrations/`.
+
+New password rules (the special character) only apply to **new** passwords. Existing accounts keep logging in with the password they have.
+
+## Known limitations
+
+- Sessions already open are **not** revoked when a password is reset: they stay valid until the JWT expires (1 hour). Revoking them needs a token version or a session table.
+- There is no rate limit on `/login` yet.
 
 ## Tests
 
