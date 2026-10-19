@@ -16,7 +16,7 @@ delete process.env.SMTP_HOST; // use the in-memory outbox instead of a real mail
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
 const email = `test-${Date.now()}@example.com`;
-const password = "Senha1234";
+const password = "Senha@1234";
 
 let db;
 let outbox;
@@ -67,7 +67,8 @@ test("registration rejects passwords that break the rules", async () => {
         "Ab1": "at least 8 characters",
         "senha1234": "one uppercase letter",
         "SENHA1234": "one lowercase letter",
-        "SenhaForte": "one number",
+        "SenhaForte@": "one number",
+        "Senha1234": "one special character",
         [`Aa1${"x".repeat(70)}`]: "at most 64 characters"
     };
 
