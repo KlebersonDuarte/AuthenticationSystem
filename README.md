@@ -84,6 +84,8 @@ To send real emails, uncomment and fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`
 
 Prerequisites: Node.js 22+, npm and MySQL.
 
+> **First time?** `node_modules` is not part of the repository, so run `npm install` inside **both** `backend/` and `frontend/` before starting them. Without it the editor shows red errors on every import and the apps will not start. (With Docker you can skip this: the images install everything themselves.)
+
 **1. Create the database**
 
 ```bash
@@ -235,6 +237,11 @@ AutenticationSystem/
 ├── docker-compose.yml
 └── .env.example
 ```
+
+## More documentation
+
+- [`backend/README.md`](backend/README.md): how a request travels through the API, endpoints, design decisions and tests
+- [`frontend/README.md`](frontend/README.md): pages, how the app talks to the API and configuration
 
 ## Security notes
 
