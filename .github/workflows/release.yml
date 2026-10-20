@@ -1,0 +1,80 @@
+name: Release - AutenticationSystem
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versão que será publicada (ex.: v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-auth
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Gerar artefatos e publicar a Release
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    permissions:
+      contents: write
+    env:
+
+      TAG: ${{ inputs.tag || github.ref_name }}
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build do frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Empacotar frontend (dist) e backend (código-fonte)
+        run: |
+          set -euo pipefail
+          mkdir -p release
+
+          # Frontend: o conteúdo da pasta dist/ já compilada.
+          (cd frontend/dist && zip -r -q "../../release/frontend-dist-${TAG}.zip" .)
+
+          # Backend: só os arquivos versionados no git (sem node_modules e sem .env).
+          git archive --format=zip --prefix=backend/ \
+            --output="release/backend-${TAG}.zip" HEAD:backend
+
+          ls -lh release
+
+      - name: Publicar a Release no GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Já existe uma Release com essa tag (re-execução): só troca os arquivos.
+            gh release upload "$TAG" release/*.zip --clobber
+          else
+            gh release create "$TAG" release/*.zip \
+              --title "AutenticationSystem $TAG" \
+              --generate-notes \
+              --target "$GITHUB_SHA"
+          fi
