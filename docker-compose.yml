@@ -1,0 +1,70 @@
+# Runs the whole stack: MySQL + API + frontend + Mailpit (development mailbox).
+#   cp .env.example .env   (then set the passwords and JWT_SECRET)
+#   docker compose up --build
+#
+#   Frontend  http://localhost:5173
+#   API       http://localhost:3000
+#   Mailpit   http://localhost:8025   (every email the API sends shows up here)
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the .env file}
+      MYSQL_DATABASE: AuthenticationSystem
+      MYSQL_USER: ${MYSQL_USER:-auth}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the .env file}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Runs only the first time the volume is created
+      - ./backend/config/database.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"   # web interface
+      # SMTP (1025) is only reachable from inside the compose network
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the .env file}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-auth}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: AuthenticationSystem
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-AuthenticationSystem <no-reply@example.com>}
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+
+volumes:
+  mysql_data:
