@@ -3,6 +3,7 @@
 import { Link,useNavigate} from "react-router-dom";
 import { useState } from "react";
 import { registerUser} from "../../services/api";
+import PasswordRequirements from "../../components/PasswordRequirements";
 
 function Register() {
   const navigate = useNavigate();
@@ -47,7 +48,7 @@ function Register() {
           confirmPassword: "",
         });
 
-        navigate("/login");
+        navigate("/check-email", { state: { email: formData.userEmail } });
       }
     } catch (error) {
       alert("Error occurred while creating account: " + error);
@@ -173,6 +174,8 @@ function Register() {
                   setFormData({ ...formData, userPassword: e.target.value })
                 }
               />
+
+              <PasswordRequirements password={formData.userPassword} />
             </div>
 
             <div>

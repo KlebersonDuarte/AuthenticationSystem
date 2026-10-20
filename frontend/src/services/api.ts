@@ -1,4 +1,7 @@
-const API_URL = "http://localhost:3000";
+// Set VITE_API_URL in frontend/.env (see .env.example); falls back to the local API
+const API_URL = (
+  import.meta.env.VITE_API_URL ?? "http://localhost:3000"
+).replace(/\/+$/, "");
 
 export async function registerUser(userData: { name: string; email: string; password: string }) {
   const response = await fetch(`${API_URL}/register`, {
@@ -58,6 +61,7 @@ export async function logoutUser() {
 export async function verifyEmail(token: string) {
   const response = await fetch(`${API_URL}/verify-email`, {
     method: "POST",
+    credentials: "include", // the API signs the user in with a cookie
     headers: {
       "Content-Type": "application/json"
     },

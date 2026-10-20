@@ -7,6 +7,11 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# Vite inlines VITE_* variables at build time, so the API address the browser
+# will call has to be known here.
+ARG VITE_API_URL=http://localhost:3000
+ENV VITE_API_URL=$VITE_API_URL
+
 COPY . .
 RUN npm run build
 

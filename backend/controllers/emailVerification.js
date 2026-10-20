@@ -1,21 +1,33 @@
 import { confirmToken, resendVerification } from "../services/verificationService.js";
+import { startSession } from "../services/sessionService.js";
 
 export const verifyEmail = async (req, res) => {
     try {
         const { token } = req.body;
-        const result = await confirmToken(token);
+        const { status, user } = await confirmToken(token);
 
-        if (result === "verified" || result === "already-verified") {
+        if (status === "verified") {
+            // Proving access to the inbox is enough to sign in, but only the first time:
+            // reopening the link later verifies nothing and logs nobody in.
+            startSession(res, user);
+
             return res.status(200).json({
                 success: true,
-                message: result === "verified"
-                    ? "Email verified successfully"
-                    : "Email was already verified"
+                loggedIn: true,
+                message: "Email verified successfully"
+            });
+        }
+
+        if (status === "already-verified") {
+            return res.status(200).json({
+                success: true,
+                loggedIn: false,
+                message: "Email was already verified"
             });
         }
 
         return res.status(400).json({
-            error: result === "expired"
+            error: status === "expired"
                 ? "This verification link has expired. Please request a new one."
                 : "Invalid verification link"
         });

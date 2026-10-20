@@ -2,6 +2,7 @@ import { db } from "../config/database.js";
 import bcrypt from "bcrypt";
 import { createToken } from "../middleware/authentication.js";
 import { issueVerification } from "../services/verificationService.js";
+import { cookieSecure } from "../config/cookie.js";
 
 export const postUser = async (req, res) => {
     try {
@@ -63,7 +64,7 @@ export const getUser = async (req, res) => {
 
         res.cookie("access_token", token, {
             httpOnly: true,
-            secure: true,
+            secure: cookieSecure(),
             sameSite: "lax",
             maxAge: 60 * 60 * 1000,
             path: "/"
@@ -78,7 +79,7 @@ export const getUser = async (req, res) => {
 export const logout = (req, res) => {
     res.clearCookie("access_token", {
         httpOnly: true,
-        secure: true,
+        secure: cookieSecure(),
         sameSite: "lax",
         "path": "/"
     });

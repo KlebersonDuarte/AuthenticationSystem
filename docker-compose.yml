@@ -1,5 +1,5 @@
 # Runs the whole stack: MySQL + API + frontend + Mailpit (development mailbox).
-#   cp .env.example .env   (then set the passwords and JWT_SECRET)
+#   cp .env.example .env   (then fill in the passwords and JWT_SECRET)
 #   docker compose up --build
 #
 #   Frontend  http://localhost:5173
@@ -13,7 +13,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the .env file}
       MYSQL_DATABASE: AuthenticationSystem
-      MYSQL_USER: ${MYSQL_USER:-auth}
+      MYSQL_USER: auth
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the .env file}
     volumes:
       - mysql_data:/var/lib/mysql
@@ -39,9 +39,10 @@ services:
       PORT: 3000
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the .env file}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DB_HOST: db
       DB_PORT: 3306
-      DB_USER: ${MYSQL_USER:-auth}
+      DB_USER: auth
       DB_PASSWORD: ${MYSQL_PASSWORD}
       DB_NAME: AuthenticationSystem
       SMTP_HOST: ${SMTP_HOST:-mailpit}
@@ -58,7 +59,11 @@ services:
       - "3000:3000"
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        # Address the browser uses to reach the API (baked into the build)
+        VITE_API_URL: ${API_URL:-http://localhost:3000}
     restart: unless-stopped
     depends_on:
       backend:
