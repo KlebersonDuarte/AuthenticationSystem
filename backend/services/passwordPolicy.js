@@ -7,7 +7,9 @@ const rules = [
     { text: `at most ${PASSWORD_MAX_LENGTH} characters`, test: (p) => p.length <= PASSWORD_MAX_LENGTH },
     { text: "one lowercase letter", test: (p) => /[a-z]/.test(p) },
     { text: "one uppercase letter", test: (p) => /[A-Z]/.test(p) },
-    { text: "one number", test: (p) => /[0-9]/.test(p) }
+    { text: "one number", test: (p) => /[0-9]/.test(p) },
+    // Anything that is not a letter, a number or a space: ! @ # $ % & * ( ) - _ + = ? ...
+    { text: "one special character", test: (p) => /[^\p{L}\p{N}\s]/u.test(p) }
 ];
 
 // Returns the list of requirements the password does NOT meet (empty = valid)

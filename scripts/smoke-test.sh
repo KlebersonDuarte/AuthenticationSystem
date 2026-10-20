@@ -12,7 +12,8 @@ MAILPIT="${MAILPIT_URL:-http://localhost:8025}"
 WEB="${WEB_URL:-http://localhost:5173}"
 
 EMAIL="smoke-$(date +%s)@example.com"
-PASSWORD="Senha1234"
+PASSWORD="Senha@1234"
+NEW_PASSWORD="Nova#Senha99"
 JSON='Content-Type: application/json'
 TMP="$(mktemp -d)"
 
@@ -37,6 +38,11 @@ echo "1.1) A weak password is rejected (expected 400)"
 status 400 "Register with a weak password" -X POST "$API/register" -H "$JSON" \
   -d "{\"name\":\"Smoke Test\",\"email\":\"weak-$EMAIL\",\"password\":\"abc\"}"
 jq -e '.code == "WEAK_PASSWORD"' "$TMP/body.json" > /dev/null || fail "Weak password did not return WEAK_PASSWORD"
+
+echo "1.2) A password without a special character is rejected (expected 400)"
+status 400 "Register without a special character" -X POST "$API/register" -H "$JSON" \
+  -d "{\"name\":\"Smoke Test\",\"email\":\"nospecial-$EMAIL\",\"password\":\"Senha1234\"}"
+jq -e '.requirements | index("one special character")' "$TMP/body.json" > /dev/null || fail "The special character rule was not reported"
 
 echo "2) Register (expected 201)"
 status 201 "Register" -X POST "$API/register" -H "$JSON" \
@@ -79,7 +85,36 @@ echo "7.1) Normal login works after verifying (expected 200)"
 status 200 "Login" -X POST "$API/login" -H "$JSON" \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
 
-echo "8) Frontend serves the verification route (expected 200)"
+echo "8) Forgot password: request the link (always 200) and read the email from Mailpit"
+status 200 "Forgot password (unknown email)" -X POST "$API/forgot-password" -H "$JSON" -d '{"email":"nobody-here@example.com"}'
+status 200 "Forgot password" -X POST "$API/forgot-password" -H "$JSON" -d "{\"email\":\"$EMAIL\"}"
+
+RESET_TOKEN=""
+for _ in $(seq 1 20); do
+  for MESSAGE in $(curl -fsS "$MAILPIT/api/v1/search?query=to:$EMAIL" | jq -r '.messages[].ID'); do
+    RESET_TOKEN=$(curl -fsS "$MAILPIT/api/v1/message/$MESSAGE" | jq -r '.Text' | grep -o 'reset-password?token=[a-f0-9]\{64\}' | head -1 | cut -d= -f2 || true)
+    [ -n "$RESET_TOKEN" ] && break
+  done
+  [ -n "$RESET_TOKEN" ] && break
+  sleep 1
+done
+[ -n "$RESET_TOKEN" ] || fail "No password reset email arrived in Mailpit"
+
+echo "9) Reset the password (a weak one is refused, a strong one works)"
+status 400 "Reset with a weak password" -X POST "$API/reset-password" -H "$JSON" \
+  -d "{\"token\":\"$RESET_TOKEN\",\"password\":\"Senha1234\"}"
+status 200 "Reset password" -X POST "$API/reset-password" -H "$JSON" \
+  -d "{\"token\":\"$RESET_TOKEN\",\"password\":\"$NEW_PASSWORD\"}"
+
+echo "10) The old password stops working, the new one works, and the link cannot be reused"
+status 401 "Login with the old password" -X POST "$API/login" -H "$JSON" -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
+status 200 "Login with the new password" -X POST "$API/login" -H "$JSON" -d "{\"email\":\"$EMAIL\",\"password\":\"$NEW_PASSWORD\"}"
+status 400 "Reuse of the reset link" -X POST "$API/reset-password" -H "$JSON" \
+  -d "{\"token\":\"$RESET_TOKEN\",\"password\":\"Outra#Senha77\"}"
+
+echo "11) Frontend serves the verification and the password routes (expected 200)"
 status 200 "Frontend /verify-email" "$WEB/verify-email?token=$TOKEN"
+status 200 "Frontend /forgot-password" "$WEB/forgot-password"
+status 200 "Frontend /reset-password" "$WEB/reset-password?token=$RESET_TOKEN"
 
 echo "Smoke test OK"

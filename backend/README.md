@@ -73,8 +73,8 @@ Example: `POST /verify-email`
 | `config/cookie.js`        | `COOKIE_SECURE` setting shared by login, logout and verification                            |
 | `routes/`                 | One file per group of endpoints                                                             |
 | `middleware/`             | `authentication.js` (create/verify JWT), `validateRegistration.js` (password rules)         |
-| `controllers/`            | `user.js` (register, login, logout), `emailVerification.js` (verify, resend)                |
-| `services/`               | `verificationService.js`, `emailService.js`, `sessionService.js`, `passwordPolicy.js`       |
+| `controllers/`            | `user.js` (register, login, logout), `emailVerification.js` (verify, resend), `passwordReset.js` (forgot, reset) |
+| `services/`               | `verificationService.js`, `passwordResetService.js`, `emailService.js`, `sessionService.js`, `passwordPolicy.js` |
 | `tests/`                  | Integration tests                                                                           |
 
 ## Endpoints
@@ -84,6 +84,8 @@ Example: `POST /verify-email`
 | POST   | `/register`            | no   | `name`, `email`, `password`   | `201`                                    | `400` weak password (`code: WEAK_PASSWORD`), `500`         |
 | POST   | `/verify-email`        | no   | `token`                       | `200` (`loggedIn: true` the first time)  | `400` invalid or expired link                              |
 | POST   | `/resend-verification` | no   | `email`                       | `200` (always the same answer)           | `400` missing email                                        |
+| POST   | `/forgot-password`     | no   | `email`                       | `200` (always the same answer)           | `400` missing email                                        |
+| POST   | `/reset-password`      | no   | `token`, `password`           | `200`                                    | `400` weak password (`WEAK_PASSWORD`), invalid link (`INVALID_RESET_LINK`) or expired link (`RESET_LINK_EXPIRED`) |
 | POST   | `/login`               | no   | `email`, `password`           | `200` + `access_token` cookie            | `401` wrong credentials, `403` `EMAIL_NOT_VERIFIED`        |
 | GET    | `/dashboard`           | yes  |                               | `200` with the user's data               | `401` no/invalid cookie                                    |
 | POST   | `/logout`              | no   |                               | `200`, cookie cleared                    |                                                            |
@@ -94,16 +96,18 @@ Example:
 ```bash
 curl -X POST http://localhost:3000/register \
   -H "Content-Type: application/json" \
-  -d '{"name":"Ana","email":"ana@example.com","password":"Senha1234"}'
+  -d '{"name":"Ana","email":"ana@example.com","password":"Senha@1234"}'
 ```
 
 ## Design decisions
 
-- **Passwords** are hashed with bcrypt. New passwords must have 8 to 64 characters, a lowercase letter, an uppercase letter and a number (`services/passwordPolicy.js`). Login does not apply these rules, so older passwords keep working.
+- **Passwords** are hashed with bcrypt. New passwords must have 8 to 64 characters, a lowercase letter, an uppercase letter, a number and a special character (`services/passwordPolicy.js`). Login does not apply these rules, so older passwords keep working.
 - **Sessions** are JWTs (1 hour) in an `HttpOnly` cookie, so browser JavaScript cannot read them. `COOKIE_SECURE=false` removes the `Secure` flag for plain-HTTP setups.
 - **Verification tokens**: 256 bits of randomness, valid for 24 hours, one active link per user, only the hash is stored.
 - **Resend** has a 60 second cooldown and answers the same way whether or not the email exists, so it cannot be used to find out who is registered.
 - **Login errors** are the same for "unknown email" and "wrong password" (`401`). The `403` for an unverified email only appears after the password is correct.
+- **Password reset**: 256-bit token, valid for 1 hour, single use (the row is deleted inside a transaction, so two simultaneous requests cannot both win), one active link per user, 60 second cooldown. `POST /forgot-password` answers before doing the work and always with the same message, so it reveals nothing about which emails exist. Opening the link also marks the email as verified.
+- **Startup check** (`config/ensureSchema.js`): creates the token tables if they are missing and stops with a clear message when the database is too old or empty.
 - **Emails** use SMTP through nodemailer. With `SMTP_HOST` empty, the link is printed in the console (development only; refused when `NODE_ENV=production`).
 - **Database queries** are always parameterized.
 
@@ -113,12 +117,13 @@ curl -X POST http://localhost:3000/register \
 | --------------------------- | ------------------------------------------------------------------------ |
 | `users`                     | Accounts. `email_verified` is `false` until the link is confirmed        |
 | `email_verification_tokens` | SHA-256 hash of each pending token, its expiration and creation date     |
+| `password_reset_tokens`     | Same idea for "forgot password" links (valid for 1 hour)                  |
 
-Already have a database from before email verification? Run `config/migrations/001_email_verification.sql` instead of recreating it. Existing users are marked as verified.
+The `password_reset_tokens` table is created automatically when the API starts (see `config/ensureSchema.js`), so existing databases need no manual step for it. Already have a database from before email verification? Run `config/migrations/001_email_verification.sql` instead of recreating it. Existing users are marked as verified.
 
 ## Tests
 
-The tests start the real server and talk to a real MySQL. They cover password rules, the verification email, blocked login, invalid/expired/reused links, the automatic sign-in (only on first use), resend (cooldown, no user enumeration) and the normal login.
+The tests start the real server and talk to a real MySQL. They cover password rules (including the special character), the whole "forgot password" flow (hashed token, cooldown, replacement, expiry, single use, weak passwords), the verification email, blocked login, invalid/expired/reused links, the automatic sign-in (only on first use), resend (cooldown, no user enumeration) and the normal login.
 
 They create the schema from `config/database.sql` and delete only their own `test-*@example.com` users.
 

@@ -96,7 +96,7 @@ function Login() {
                 </label>
 
                 <Link
-                  to="/login"
+                  to="/forgot-password"
                   className="text-sm text-blue-600 hover:text-blue-700 hover:underline"
                 >
                   Forgot your password?

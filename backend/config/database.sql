@@ -21,3 +21,13 @@ CREATE TABLE IF NOT EXISTS email_verification_tokens (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id_usuario) ON DELETE CASCADE
 );
+
+-- One pending "forgot password" link per user (valid for 1 hour). Only the hash is stored.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id_usuario) ON DELETE CASCADE
+);
