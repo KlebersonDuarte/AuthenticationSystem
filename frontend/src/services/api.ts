@@ -54,3 +54,33 @@ export async function logoutUser() {
   }
   return data;
 }
+
+export async function verifyEmail(token: string) {
+  const response = await fetch(`${API_URL}/verify-email`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ token })
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || data.message || "Error verifying the email");
+  }
+  return data;
+}
+
+export async function resendVerification(email: string) {
+  const response = await fetch(`${API_URL}/resend-verification`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ email })
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || data.message || "Error sending the verification email");
+  }
+  return data;
+}
