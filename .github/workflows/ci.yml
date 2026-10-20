@@ -103,49 +103,21 @@ jobs:
       - name: Checar a sintaxe de todos os arquivos .js
         run: find . -name node_modules -prune -o -name '*.js' -print0 | xargs -0 -n1 node --check
 
+      - name: Lint (ESLint)
+        run: npm run lint
+
       - name: Auditoria de segurança das dependências (só avisa)
         run: npm audit --omit=dev --audit-level=high
         continue-on-error: true
 
 
-      - name: Criar a tabela users
-        run: |
-          node --input-type=module <<'JS'
-          import mysql from "mysql2/promise";
+      - name: Criar o banco com o database.sql (users + tokens de verificação)
+        env:
+          MYSQL_PWD: ci_root_password
+        run: mysql --protocol=tcp -h 127.0.0.1 -uroot < config/database.sql
 
-          const config = {
-            host: process.env.DB_HOST,
-            port: Number(process.env.DB_PORT),
-            user: process.env.DB_USER,
-            password: process.env.DB_PASSWORD,
-            database: process.env.DB_NAME,
-          };
-
-          // O MySQL pode demorar alguns segundos para aceitar conexões:
-          // tenta por até ~60 s antes de desistir.
-          let conn;
-          for (let tentativa = 1; tentativa <= 30; tentativa++) {
-            try {
-              conn = await mysql.createConnection(config);
-              break;
-            } catch (erro) {
-              if (tentativa === 30) throw erro;
-              await new Promise((resolve) => setTimeout(resolve, 2000));
-            }
-          }
-
-          await conn.execute("DROP TABLE IF EXISTS users");
-          await conn.execute(`
-            CREATE TABLE users (
-              id_usuario INT AUTO_INCREMENT PRIMARY KEY,
-              nome_usuario VARCHAR(120) NOT NULL,
-              email_usuario VARCHAR(255) NOT NULL UNIQUE,
-              senha_usuario VARCHAR(255) NOT NULL,
-              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )`);
-          await conn.end();
-          console.log("Tabela users criada");
-          JS
+      - name: Testes de integração (verificação de e-mail)
+        run: npm test
 
       - name: Teste completo do backend (cadastro, login, cookie, dashboard, logout)
         run: |
@@ -182,6 +154,18 @@ jobs:
             -d '{"email":"ci@example.com","password":"errada"}')
           [ "$CODE" = "401" ] || fail "Login com senha errada devolveu $CODE: $(cat /tmp/r.json)"
 
+          echo "2.1) Login antes de verificar o e-mail (esperado 403)"
+          CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/login" -H "$JSON" \
+            -d '{"email":"ci@example.com","password":"senha123"}')
+          [ "$CODE" = "403" ] || fail "Login sem verificar devolveu $CODE: $(cat /tmp/r.json)"
+
+          echo "2.2) Verificar o e-mail (o link aparece no log do servidor, sem SMTP)"
+          EMAIL_TOKEN=$(grep -o 'token=[a-f0-9]\{64\}' /tmp/node-server.log | tail -1 | cut -d= -f2)
+          [ -n "$EMAIL_TOKEN" ] || fail "O link de verificação não apareceu no log"
+          CODE=$(curl -s -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/verify-email" -H "$JSON" \
+            -d "{\"token\":\"$EMAIL_TOKEN\"}")
+          [ "$CODE" = "200" ] || fail "Verificação devolveu $CODE: $(cat /tmp/r.json)"
+
           echo "3) Login correto (esperado 200 + cookie access_token HttpOnly)"
           CODE=$(curl -s -D /tmp/headers.txt -o /tmp/r.json -w '%{http_code}' -X POST "$BASE/login" -H "$JSON" \
             -d '{"email":"ci@example.com","password":"senha123"}')
@@ -205,3 +189,37 @@ jobs:
           [ "$CODE" = "200" ] || fail "Logout devolveu $CODE"
 
           echo "Fluxo completo do backend OK"
+
+  docker:
+    name: Docker (build + teste de fumaça com Mailpit)
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Criar o .env do docker compose
+        run: |
+          cat > .env <<'ENV'
+          MYSQL_ROOT_PASSWORD=ci_root_password
+          MYSQL_USER=auth
+          MYSQL_PASSWORD=ci_password
+          JWT_SECRET=segredo-de-teste-do-ci-so-para-este-job
+          FRONTEND_URL=http://localhost:5173
+          ENV
+
+      - name: Subir tudo (MySQL, API, frontend e Mailpit)
+        run: docker compose up -d --build --wait --wait-timeout 240
+
+      - name: Teste de fumaça (cadastro, e-mail, verificação, login)
+        run: bash scripts/smoke-test.sh
+
+      - name: Mostrar os logs se algo falhar
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Derrubar tudo
+        if: always()
+        run: docker compose down -v
