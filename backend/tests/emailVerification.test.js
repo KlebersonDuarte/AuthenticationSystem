@@ -1,18 +1,18 @@
-import "dotenv/config"; // same .env the app reads (real environment variables win)
+import dotenv from "dotenv";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import mysql from "mysql2/promise";
+import { connectWithRetry } from "./helpers/database.js";
 
-// Integration tests: they need a running MySQL. The values below are only
-// defaults for local runs; CI passes its own through the environment.
+dotenv.config({ quiet: true });
 process.env.PORT ??= "3912";
 process.env.FRONTEND_URL ??= "http://localhost:5173";
 process.env.JWT_SECRET ??= "test-secret";
 process.env.DB_HOST ??= "127.0.0.1";
 process.env.DB_USER ??= "root";
 process.env.DB_NAME ??= "AuthenticationSystem";
-delete process.env.SMTP_HOST; // use the in-memory outbox instead of a real mail server
+delete process.env.SMTP_HOST;
+if (process.env.DB_HOST === "localhost") process.env.DB_HOST = "127.0.0.1";
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
 const email = `test-${Date.now()}@example.com`;
@@ -34,8 +34,7 @@ const lastToken = () => {
 };
 
 before(async () => {
-    // Create the schema the same way a real install does
-    const connection = await mysql.createConnection({
+    const connection = await connectWithRetry({
         host: process.env.DB_HOST,
         port: Number(process.env.DB_PORT) || 3306,
         user: process.env.DB_USER,
@@ -48,7 +47,7 @@ before(async () => {
     ({ db } = await import("../config/database.js"));
     ({ outbox } = await import("../services/emailService.js"));
 
-    await import("../index.js"); // starts the server
+    await import("../index.js");
     await new Promise((resolve) => setTimeout(resolve, 300));
 });
 
@@ -152,7 +151,6 @@ test("an expired link is rejected with a clear message", async () => {
     assert.equal(res.status, 400);
     assert.match((await res.json()).error, /expired/i);
 
-    // Restore validity for the next test
     await db.execute("UPDATE email_verification_tokens SET expires_at = DATE_ADD(NOW(), INTERVAL 1 HOUR)");
 });
 

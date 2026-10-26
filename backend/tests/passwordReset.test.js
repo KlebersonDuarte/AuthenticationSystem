@@ -1,18 +1,18 @@
-import "dotenv/config"; // same .env the app reads (real environment variables win)
+import dotenv from "dotenv";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import mysql from "mysql2/promise";
+import { connectWithRetry } from "./helpers/database.js";
 
-// Integration tests: they need a running MySQL. The values below are only
-// defaults for local runs; CI passes its own through the environment.
+dotenv.config({ quiet: true });
 process.env.PORT ??= "3913";
 process.env.FRONTEND_URL ??= "http://localhost:5173";
 process.env.JWT_SECRET ??= "test-secret";
 process.env.DB_HOST ??= "127.0.0.1";
 process.env.DB_USER ??= "root";
 process.env.DB_NAME ??= "AuthenticationSystem";
-delete process.env.SMTP_HOST; // use the in-memory outbox instead of a real mail server
+delete process.env.SMTP_HOST;
+if (process.env.DB_HOST === "localhost") process.env.DB_HOST = "127.0.0.1";
 
 const BASE = `http://127.0.0.1:${process.env.PORT}`;
 const email = `reset-${Date.now()}@example.com`;
@@ -33,7 +33,6 @@ const resetMessages = (to = email) => outbox.filter((m) => m.to === to && /reset
 
 const lastToken = () => resetMessages().at(-1)?.text.match(/reset-password\?token=([a-f0-9]{64})/)?.[1];
 
-// The API answers first and sends the email afterwards, so wait for it to show up
 const waitFor = async (condition, timeoutMs = 3000) => {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
@@ -46,7 +45,7 @@ const waitFor = async (condition, timeoutMs = 3000) => {
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 before(async () => {
-    const connection = await mysql.createConnection({
+    const connection = await connectWithRetry({
         host: process.env.DB_HOST,
         port: Number(process.env.DB_PORT) || 3306,
         user: process.env.DB_USER,
@@ -59,10 +58,9 @@ before(async () => {
     ({ db } = await import("../config/database.js"));
     ({ outbox } = await import("../services/emailService.js"));
 
-    await import("../index.js"); // starts the server
+    await import("../index.js");
     await pause(400);
 
-    // The account used by the tests. Its email is NOT verified yet (on purpose, see the last test).
     const response = await post("/register", { name: "Teste Reset", email, password: oldPassword });
     assert.equal(response.status, 201);
 });
@@ -78,7 +76,7 @@ test("an unknown email gets the same answer, and no email is sent", async () => 
     assert.equal(unknown.status, 200);
     const unknownBody = await unknown.json();
 
-    await pause(400); // give a (wrong) email the time to appear
+    await pause(400);
     assert.equal(outbox.length, before);
 
     const known = await post("/forgot-password", { email });
@@ -149,7 +147,6 @@ test("an expired link is rejected with a clear message", async () => {
     assert.equal(body.code, "RESET_LINK_EXPIRED");
     assert.match(body.error, /expired/i);
 
-    // The expired link is gone: ask for a fresh one for the next tests
     await db.execute("UPDATE password_reset_tokens SET created_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE)");
     assert.equal((await post("/forgot-password", { email })).status, 200);
     assert.ok(await waitFor(() => resetMessages().length === 3));
@@ -167,7 +164,6 @@ test("a valid link changes the password, and the old one stops working", async (
 });
 
 test("opening the link proves the inbox, so an unverified email becomes verified", async () => {
-    // The account was never verified through the verification link, yet the login above worked.
     const [rows] = await db.execute("SELECT email_verified FROM users WHERE email_usuario = ?", [email]);
     assert.equal(rows[0].email_verified, 1);
 });
@@ -177,6 +173,5 @@ test("a link works only once", async () => {
     assert.equal(reused.status, 400);
     assert.equal((await reused.json()).code, "INVALID_RESET_LINK");
 
-    // ...and the password did not change to the second value
     assert.equal((await post("/login", { email, password: newPassword })).status, 200);
 });
