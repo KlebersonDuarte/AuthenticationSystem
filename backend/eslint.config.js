@@ -11,7 +11,6 @@ export default [
             globals: globals.node
         },
         rules: {
-            // Allow `catch (error) {}` without using the variable
             "no-unused-vars": ["error", { caughtErrors: "none" }]
         }
     }

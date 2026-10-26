@@ -1,7 +1,5 @@
 import { failedPasswordRules } from "../services/passwordPolicy.js";
 
-// Runs before postUser on POST /register. Only new accounts are checked:
-// POST /login never applies these rules, so older (weaker) passwords keep working.
 export const validateRegistration = (req, res, next) => {
     const { password } = req.body ?? {};
 

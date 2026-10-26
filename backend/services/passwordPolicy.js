@@ -8,10 +8,8 @@ const rules = [
     { text: "one lowercase letter", test: (p) => /[a-z]/.test(p) },
     { text: "one uppercase letter", test: (p) => /[A-Z]/.test(p) },
     { text: "one number", test: (p) => /[0-9]/.test(p) },
-    // Anything that is not a letter, a number or a space: ! @ # $ % & * ( ) - _ + = ? ...
     { text: "one special character", test: (p) => /[^\p{L}\p{N}\s]/u.test(p) }
 ];
 
-// Returns the list of requirements the password does NOT meet (empty = valid)
 export const failedPasswordRules = (password) =>
     rules.filter((rule) => !rule.test(password)).map((rule) => rule.text);

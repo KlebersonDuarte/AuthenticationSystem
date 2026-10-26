@@ -2,14 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { resendVerification } from "../../services/api";
 
-// Same as the backend cooldown between two emails
 const RESEND_COOLDOWN_SECONDS = 60;
 
 function CheckEmail() {
   const location = useLocation();
   const email = (location.state as { email?: string } | null)?.email;
 
-  // The first email has just been sent, so the cooldown starts now
   const [secondsLeft, setSecondsLeft] = useState(RESEND_COOLDOWN_SECONDS);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");

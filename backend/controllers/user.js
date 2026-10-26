@@ -13,8 +13,6 @@ export const postUser = async (req, res) => {
 
         const [result] = await db.execute(sql, [name, email, hash]);
 
-        // Email verification: the account exists even if the email fails to send
-        // (the user can ask for a new link through /resend-verification).
         try {
             await issueVerification({ id: result.insertId, name, email });
         } catch (mailError) {

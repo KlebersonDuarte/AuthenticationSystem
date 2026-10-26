@@ -4,7 +4,6 @@ import PasswordRequirements from "../../components/PasswordRequirements";
 import { resetPassword } from "../../services/api";
 import { isPasswordValid } from "../../utils/password";
 
-// Time the success message stays on screen before going to the login page
 const REDIRECT_DELAY_MS = 2500;
 
 function ResetPassword() {
@@ -17,11 +16,9 @@ function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState(token ? "" : "This reset link is invalid.");
-  // true when the link itself is the problem (invalid, expired, already used)
   const [linkProblem, setLinkProblem] = useState(!token);
 
   const redirectTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Do not navigate after the user already left this page
   useEffect(() => () => clearTimeout(redirectTimer.current), []);
 
   const passwordsMatch = password === confirmation;
@@ -45,7 +42,6 @@ function ResetPassword() {
       const message =
         err instanceof Error ? err.message : "Could not reset the password.";
       setError(message);
-      // Weak password errors can be fixed in the form; anything else needs a new link
       setLinkProblem(!/password must have/i.test(message));
     } finally {
       setLoading(false);
