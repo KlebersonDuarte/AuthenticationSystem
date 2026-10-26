@@ -28,7 +28,6 @@ export const passwordRules = [
   {
     id: "special",
     label: "One special character (like ! @ # $ %)",
-    // anything that is not a letter, a number or a space
     test: (password: string) => /[^\p{L}\p{N}\s]/u.test(password),
   },
 ];

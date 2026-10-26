@@ -7,8 +7,6 @@ export const verifyEmail = async (req, res) => {
         const { status, user } = await confirmToken(token);
 
         if (status === "verified") {
-            // Proving access to the inbox is enough to sign in, but only the first time:
-            // reopening the link later verifies nothing and logs nobody in.
             startSession(res, user);
 
             return res.status(200).json({
@@ -52,7 +50,6 @@ export const resendVerificationEmail = async (req, res) => {
 
         await resendVerification(email);
     } catch (error) {
-        // Same answer even on failure, so the endpoint reveals nothing
         console.error("Error resending verification email:", error.message);
     }
 

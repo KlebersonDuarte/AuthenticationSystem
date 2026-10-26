@@ -1,9 +1,8 @@
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
-// Messages "sent" without SMTP (development/tests only). Never filled in production.
 export const outbox = [];
 
 let transporter;
@@ -41,8 +40,6 @@ export const sendMail = async ({ to, subject, text, html }) => {
         return;
     }
 
-    // No SMTP configured: in production that is a configuration error. Elsewhere
-    // we print the email so the flow can be tested without a mail server.
     if (process.env.NODE_ENV === "production") {
         throw new Error("SMTP is not configured (set SMTP_HOST)");
     }

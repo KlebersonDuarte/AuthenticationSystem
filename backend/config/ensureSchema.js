@@ -1,9 +1,5 @@
 import { db } from "./database.js";
 
-// Runs at startup. It makes upgrading painless: the token tables that newer versions need are
-// created if they are missing (CREATE TABLE IF NOT EXISTS never touches existing data), and a
-// database that is too old gets a clear message instead of confusing errors later.
-
 const TOKEN_TABLES = [
     `CREATE TABLE IF NOT EXISTS email_verification_tokens (
         id INT AUTO_INCREMENT PRIMARY KEY,

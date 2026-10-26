@@ -14,7 +14,7 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 
 const app = express();
-dotenv.config();
+dotenv.config({ quiet: true });
 app.use(express.json());
 app.use(cors({
     origin: process.env.FRONTEND_URL,
@@ -31,7 +31,6 @@ app.use("/resend-verification", resendVerificationRoutes);
 app.use("/forgot-password", forgotPasswordRoutes);
 app.use("/reset-password", resetPasswordRoutes);
 
-// Health check used by Docker and CI
 app.get("/health", async (req, res) => {
     try {
         await db.query("SELECT 1");
@@ -41,7 +40,6 @@ app.get("/health", async (req, res) => {
     }
 });
 
-// Make sure the tables newer features need exist before accepting requests
 try {
     await ensureSchema();
 } catch (error) {

@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import env from "dotenv";
 
-env.config();
+env.config({ quiet: true });
 
 export const createToken = (payload) => {
 

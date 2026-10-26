@@ -139,7 +139,6 @@ No MySQL installed? Start a throwaway one with Docker and point the tests at it:
 
 ```bash
 docker run --rm -d --name auth-test-db -p 3307:3306 -e MYSQL_ROOT_PASSWORD=test mysql:8.4
-# wait about 20 seconds for MySQL to start, then:
 DB_PORT=3307 DB_USER=root DB_PASSWORD=test npm test
 docker stop auth-test-db
 ```

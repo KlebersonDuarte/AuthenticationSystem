@@ -101,6 +101,16 @@ The database schema is applied automatically the first time the database volume 
 
 To send real emails, uncomment and fill in `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env`.
 
+### Which `.env` file do I need?
+
+| File                | Used when                                                            |
+| ------------------- | -------------------------------------------------------------------- |
+| `.env` (root)       | Running with **Docker Compose** (the recommended way)                |
+| `backend/.env`      | Running the API **without Docker** (`npm run dev`)                   |
+| `frontend/.env`     | Running the frontend without Docker (only the API address)           |
+
+If you only use Docker, the root `.env` is the only one you need. The tests do not need any `.env`: they read the database settings from environment variables and wait for the database to be ready.
+
 ### Option 2: Run locally
 
 Prerequisites: Node.js 22+, npm and MySQL.

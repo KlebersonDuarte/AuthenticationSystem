@@ -4,7 +4,6 @@ import { verifyEmail } from "../../services/api";
 
 type Status = "loading" | "success" | "error";
 
-// Time the success message stays on screen before going to the dashboard
 const REDIRECT_DELAY_MS = 1800;
 
 function VerifyEmail() {
@@ -16,7 +15,6 @@ function VerifyEmail() {
   const [message, setMessage] = useState(
     token ? "" : "This verification link is invalid.",
   );
-  // true when the API also signed the user in (first time the link is opened)
   const [loggedIn, setLoggedIn] = useState(false);
 
   // In development React runs effects twice, but the link must only be sent once.
@@ -53,7 +51,6 @@ function VerifyEmail() {
     confirmEmail();
   }, [token, navigate]);
 
-  // Do not navigate after the user already left this page
   useEffect(() => () => clearTimeout(redirectTimer.current), []);
 
   return (

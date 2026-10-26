@@ -7,7 +7,6 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
-// Creates a new link for the user (replacing any previous one) and emails it.
 export const issueVerification = async ({ id, name, email }) => {
     const token = crypto.randomBytes(32).toString("hex");
 
@@ -21,8 +20,6 @@ export const issueVerification = async ({ id, name, email }) => {
     await sendVerificationEmail({ name, email, token });
 };
 
-// Returns { status, user } where status is "verified", "already-verified", "expired"
-// or "invalid". `user` is only present for "verified" (the first successful confirmation).
 export const confirmToken = async (token) => {
     if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return { status: "invalid" };
 
@@ -39,11 +36,9 @@ export const confirmToken = async (token) => {
 
     const row = rows[0];
 
-    // Opening the same link twice (double click, email scanners) is not an error
     if (row.email_verified) return { status: "already-verified" };
     if (!row.still_valid) return { status: "expired" };
 
-    // Atomic: if two requests arrive together, only one of them "wins" and gets the session
     const [result] = await db.execute(
         "UPDATE users SET email_verified = TRUE WHERE id_usuario = ? AND email_verified = FALSE",
         [row.user_id]
@@ -57,8 +52,6 @@ export const confirmToken = async (token) => {
     };
 };
 
-// Sends a new link when the account exists and is not verified yet.
-// Never tells the caller whether the account exists (avoids user enumeration).
 export const resendVerification = async (email) => {
     const [users] = await db.execute(
         "SELECT id_usuario, nome_usuario, email_usuario, email_verified FROM users WHERE email_usuario = ?",

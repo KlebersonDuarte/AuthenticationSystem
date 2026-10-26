@@ -7,8 +7,6 @@ export const forgotPassword = async (req, res) => {
         return res.status(400).json({ error: "Email is required" });
     }
 
-    // The answer is the same whether or not the account exists, and it is sent BEFORE the work
-    // is done, so the response time does not reveal it either.
     res.status(200).json({
         success: true,
         message: "If an account exists for this email, a password reset link has been sent."

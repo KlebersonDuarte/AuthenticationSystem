@@ -1,7 +1,6 @@
 import { createToken } from "../middleware/authentication.js";
 import { cookieSecure } from "../config/cookie.js";
 
-// Opens a session exactly like POST /login does (same token, same cookie).
 export const startSession = (res, user) => {
     const token = createToken({ id: user.id, name: user.name, email: user.email });
 

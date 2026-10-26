@@ -4,7 +4,6 @@ type Props = {
   password: string;
 };
 
-// Checklist that turns green as the password meets each rule
 function PasswordRequirements({ password }: Props) {
   return (
     <ul className="mt-3 space-y-1.5 text-sm" aria-live="polite">
