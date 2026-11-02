@@ -295,10 +295,32 @@ Nothing to do for the "forgot password" feature: when the API starts, it creates
 
 New password rules (the special character) only apply to **new** passwords. Existing accounts keep logging in with the password they have.
 
+## Limits on login and sign-up
+
+| Route            | What is counted                                    | Default limit              | Key                 |
+| ---------------- | -------------------------------------------------- | -------------------------- | ------------------- |
+| `POST /login`    | **failed** logins (`401` and `403`)                | 5 per 15 minutes           | IP address + email  |
+| `POST /login`    | failed logins, any email                           | 20 per 15 minutes          | IP address          |
+| `POST /register` | **successful** sign-ups                            | 10 per hour                | IP address          |
+
+Over the limit the API answers `429` with `{ "error": "...", "code": "RATE_LIMITED", "retryAfterSeconds": 900 }` and a `Retry-After` header. A few details that matter:
+
+- Only failures count at login, so normal use is never blocked, and a **successful login clears the counter** of that account.
+- While an account is blocked, even the correct password is refused (that is how a guessing attack is stopped).
+- The email is part of the key, so someone guessing one account from their own address cannot lock the real owner out from another address.
+- The email is compared in lowercase, so changing the case does not bypass the limit.
+- Invalid sign-ups (weak password, malformed body) do not use up the sign-up limit.
+- Forgot password and resend verification keep their own limit: one email per minute per account.
+
+The counters live in memory, so they restart with the API (`docker compose restart api` clears them) and are not shared between several instances. Behind a reverse proxy set `TRUST_PROXY=true`, otherwise every visitor looks like the proxy.
+
+Optional settings: `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_IP_MAX`, `RATE_LIMIT_REGISTER_MAX` and `TRUST_PROXY`.
+
 ## Known limitations
 
 - Sessions already open are **not** revoked when a password is reset: they stay valid until the JWT expires (1 hour). Revoking them needs a token version or a session table.
-- There is no rate limit on `/login` yet.
+- Rate limits are kept in memory, per instance (see *Limits on login and sign-up*).
+- `/forgot-password` is limited per account (1 email per minute) but not per address.
 
 ## Tests
 
