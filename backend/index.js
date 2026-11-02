@@ -14,6 +14,8 @@ import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 
 const app = express();
+
+if (process.env.TRUST_PROXY === "true") app.set("trust proxy", 1);
 dotenv.config({ quiet: true });
 app.use(express.json());
 app.use(cors({
