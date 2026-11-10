@@ -59,3 +59,12 @@ export const registerRateLimit = rateLimit({
     legacyHeaders: false,
     handler: blocked("Too many accounts created from this address. Try again later.")
 });
+
+export const emailRequestRateLimit = rateLimit({
+    windowMs: 60 * MINUTE,
+    limit: positiveInt("RATE_LIMIT_EMAIL_MAX", 20),
+    keyGenerator: (req) => ipKeyGenerator(req.ip),
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: blocked("Too many email requests from this address. Try again later.")
+});
