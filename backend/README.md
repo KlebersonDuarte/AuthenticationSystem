@@ -103,7 +103,7 @@ curl -X POST http://localhost:3000/register \
 ## Design decisions
 
 - **Passwords** are hashed with bcrypt. New passwords must have 8 to 64 characters, a lowercase letter, an uppercase letter, a number and a special character (`services/passwordPolicy.js`). Login does not apply these rules, so older passwords keep working.
-- **Rate limits** (`middleware/rateLimits.js`): failed logins are limited per account+address (5 in 15 min) and per address (20); sign-ups per address (10 per hour). Only failures count at login, a successful login clears the counter, and the answer is `429` with `Retry-After`. Settings: `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_IP_MAX`, `RATE_LIMIT_REGISTER_MAX`, `TRUST_PROXY=true` behind a proxy.
+- **Rate limits** (`middleware/rateLimits.js`): failed logins are limited per account+address (5 in 15 min) and per address (20); sign-ups per address (10 per hour). Only failures count at login, a successful login clears the counter, and the answer is `429` with `Retry-After`. `/forgot-password` and `/resend-verification` also have a per-address limit (20 per hour), besides the per-account cooldown. Settings: `RATE_LIMIT_LOGIN_MAX`, `RATE_LIMIT_LOGIN_IP_MAX`, `RATE_LIMIT_REGISTER_MAX`, `RATE_LIMIT_EMAIL_MAX`, `TRUST_PROXY=true` behind a proxy.
 - **Sessions** are JWTs (1 hour) in an `HttpOnly` cookie, so browser JavaScript cannot read them. `COOKIE_SECURE=false` removes the `Secure` flag for plain-HTTP setups.
 - **Verification tokens**: 256 bits of randomness, valid for 24 hours, one active link per user, only the hash is stored.
 - **Resend** has a 60 second cooldown and answers the same way whether or not the email exists, so it cannot be used to find out who is registered.
