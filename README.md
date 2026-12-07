@@ -207,7 +207,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 | Method | Route                  | Description                                          |
 | ------ | ---------------------- | ---------------------------------------------------- |
-| POST   | `/register`            | Creates a user and emails a verification link (`400` + `WEAK_PASSWORD` if the password breaks the rules) |
+| POST   | `/register`            | Creates a user and emails a verification link (`400` + `WEAK_PASSWORD` if the password breaks the rules). An email that is already registered gets the same `201` answer and no email |
 | POST   | `/verify-email`        | Confirms the email with `{ "token": "..." }`; the first time it also signs the user in (`loggedIn: true`) |
 | POST   | `/resend-verification` | Sends a new link with `{ "email": "..." }`           |
 | POST   | `/forgot-password`     | Emails a password reset link (always answers `200`)  |
@@ -330,7 +330,7 @@ npm run lint
 npm test          # integration tests: needs MySQL and the DB_* variables
 ```
 
-The tests cover the password rules, registration, the verification email, blocked login, invalid/expired/reused links, the automatic sign-in (only on the first use), resending (cooldown and no user enumeration) and the normal login.
+The tests cover the password rules, registration, the verification email, blocked login, invalid/expired/reused links, the automatic sign-in (only on the first use), resending (cooldown and no user enumeration), duplicate sign-ups (same answer as a new one) and the normal login.
 
 To run the end-to-end test of the whole Docker stack:
 
