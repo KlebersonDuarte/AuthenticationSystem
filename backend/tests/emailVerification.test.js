@@ -90,6 +90,18 @@ test("registering sends a verification email with a link", async () => {
     assert.ok(lastToken(), "a verification link should have been emailed");
 });
 
+test("registering an existing email answers like a new sign-up and sends nothing", async () => {
+    const sentToExisting = () => outbox.filter((m) => m.to === email).length;
+    const before = sentToExisting();
+
+    const newAccount = await post("/register", { name: "Outro", email: `new-${Date.now()}@example.com`, password });
+    const existing = await post("/register", { name: "Outro", email, password });
+
+    assert.equal(existing.status, newAccount.status);
+    assert.deepEqual(await existing.json(), await newAccount.json());
+    assert.equal(sentToExisting(), before);
+});
+
 test("the token is stored hashed, never in plain text", async () => {
     const token = lastToken();
     const [rows] = await db.execute("SELECT token_hash FROM email_verification_tokens");
