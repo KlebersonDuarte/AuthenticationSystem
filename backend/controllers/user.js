@@ -4,14 +4,22 @@ import { createToken } from "../middleware/authentication.js";
 import { issueVerification } from "../services/verificationService.js";
 import { cookieSecure } from "../config/cookie.js";
 
+// An existing email gets the same answer as a new one, so sign-up cannot be used to find accounts.
+const registered = (res) => res.status(201).json({ success: true, message: "User registered successfully" });
+
 export const postUser = async (req, res) => {
     try {
         const { name, email, password } = req.body;
         const hash = await bcrypt.hash(password, 10);
         const sql = "INSERT INTO users (nome_usuario, email_usuario, senha_usuario) VALUES (?, ?, ?)";
 
-
-        const [result] = await db.execute(sql, [name, email, hash]);
+        let result;
+        try {
+            [result] = await db.execute(sql, [name, email, hash]);
+        } catch (error) {
+            if (error.code === "ER_DUP_ENTRY") return registered(res);
+            throw error;
+        }
 
         try {
             await issueVerification({ id: result.insertId, name, email });
@@ -19,11 +27,10 @@ export const postUser = async (req, res) => {
             console.error("Could not send verification email:", mailError.message);
         }
 
-        console.log("User registered successfully");
-        return res.status(201).json({ success: true, message: "User registered successfully", userId: result.insertId });
-
+        return registered(res);
     } catch (error) {
-        return res.status(500).json({ error: error.message });
+        console.error("Could not register user:", error.message);
+        return res.status(500).json({ error: "Could not create the account" });
     }
 }
 
@@ -70,7 +77,8 @@ export const getUser = async (req, res) => {
 
         return res.status(200).json({ success: true, message: "User logged in successfully" });
     } catch (error) {
-        return res.status(500).json({ error: error.message });
+        console.error("Could not log in:", error.message);
+        return res.status(500).json({ error: "Could not log in" });
     }
 }
 
