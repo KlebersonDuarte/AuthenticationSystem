@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
     email_usuario VARCHAR(255) NOT NULL UNIQUE,
     senha_usuario VARCHAR(255) NOT NULL,
     email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Goes up on every password reset; sessions signed with an older value stop working.
+    token_version INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -175,3 +175,22 @@ test("a link works only once", async () => {
 
     assert.equal((await post("/login", { email, password: newPassword })).status, 200);
 });
+
+test("a password reset signs out every session that existed before it", async () => {
+    const login = await post("/login", { email, password: newPassword });
+    assert.equal(login.status, 200);
+    const oldSession = login.headers.get("set-cookie").split(";")[0];
+    assert.equal((await fetch(`${BASE}/dashboard`, { headers: { Cookie: oldSession } })).status, 200);
+
+    await db.execute("UPDATE password_reset_tokens SET created_at = DATE_SUB(NOW(), INTERVAL 5 MINUTE)");
+    const sent = resetMessages().length;
+    assert.equal((await post("/forgot-password", { email })).status, 200);
+    assert.ok(await waitFor(() => resetMessages().length === sent + 1));
+    assert.equal((await post("/reset-password", { token: lastToken(), password: newPassword + "x" })).status, 200);
+
+    assert.equal((await fetch(`${BASE}/dashboard`, { headers: { Cookie: oldSession } })).status, 401);
+
+    const fresh = await post("/login", { email, password: newPassword + "x" });
+    const newSession = fresh.headers.get("set-cookie").split(";")[0];
+    assert.equal((await fetch(`${BASE}/dashboard`, { headers: { Cookie: newSession } })).status, 200);
+});

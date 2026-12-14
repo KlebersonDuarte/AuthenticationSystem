@@ -25,7 +25,7 @@ export const confirmToken = async (token) => {
 
     const [rows] = await db.execute(
         `SELECT t.user_id, t.expires_at > NOW() AS still_valid, u.email_verified,
-                u.nome_usuario, u.email_usuario
+                u.nome_usuario, u.email_usuario, u.token_version
          FROM email_verification_tokens t
          JOIN users u ON u.id_usuario = t.user_id
          WHERE t.token_hash = ?`,
@@ -48,7 +48,7 @@ export const confirmToken = async (token) => {
 
     return {
         status: "verified",
-        user: { id: row.user_id, name: row.nome_usuario, email: row.email_usuario }
+        user: { id: row.user_id, name: row.nome_usuario, email: row.email_usuario, tokenVersion: row.token_version }
     };
 };
 

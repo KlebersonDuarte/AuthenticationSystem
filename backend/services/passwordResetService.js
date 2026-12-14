@@ -73,7 +73,7 @@ export const resetPassword = async (token, newPassword) => {
         }
 
         await connection.execute(
-            "UPDATE users SET senha_usuario = ?, email_verified = TRUE WHERE id_usuario = ?",
+            "UPDATE users SET senha_usuario = ?, email_verified = TRUE, token_version = token_version + 1 WHERE id_usuario = ?",
             [passwordHash, userId]
         );
 

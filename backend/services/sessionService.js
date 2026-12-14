@@ -2,7 +2,7 @@ import { createToken } from "../middleware/authentication.js";
 import { cookieSecure } from "../config/cookie.js";
 
 export const startSession = (res, user) => {
-    const token = createToken({ id: user.id, name: user.name, email: user.email });
+    const token = createToken({ id: user.id, name: user.name, email: user.email, tv: user.tokenVersion });
 
     res.cookie("access_token", token, {
         httpOnly: true,
