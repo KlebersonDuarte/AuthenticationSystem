@@ -45,6 +45,7 @@ services:
       DB_USER: auth
       DB_PASSWORD: ${MYSQL_PASSWORD}
       DB_NAME: AuthenticationSystem
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_USER: ${SMTP_USER:-}

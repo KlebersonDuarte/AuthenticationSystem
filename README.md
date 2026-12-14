@@ -170,6 +170,7 @@ Open http://localhost:5173.
 | `DB_USER`      | MySQL user                                                       | `root`                                  |
 | `DB_PASSWORD`  | MySQL password                                                   |                                         |
 | `DB_NAME`      | Database name                                                    | `AuthenticationSystem`                  |
+| `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` | Lets mysql2 fetch MySQL's RSA key without TLS (only on a trusted network such as the compose network) | `false` |
 | `COOKIE_SECURE`| `true` (default) makes the session cookie HTTPS-only. Use `false` only on plain HTTP outside localhost, or with Safari | `true` |
 | `SMTP_HOST`    | SMTP server. Empty = print links in the console (development)    | `smtp.example.com`                      |
 | `SMTP_PORT`    | SMTP port (`465` enables TLS)                                    | `587`                                   |
