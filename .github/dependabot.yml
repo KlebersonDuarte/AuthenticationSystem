@@ -21,6 +21,9 @@ updates:
       # @vitejs/plugin-react 6.1 only accepts @rolldown/plugin-babel 0.2.x as a peer.
       - dependency-name: "@rolldown/plugin-babel"
         versions: [">=0.3.0"]
+      # typescript-eslint does not support TypeScript 7 yet.
+      - dependency-name: "typescript"
+        versions: [">=7.0.0"]
 
   - package-ecosystem: docker
     directory: /backend
