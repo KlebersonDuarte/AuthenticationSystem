@@ -4,12 +4,18 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm
     directory: /frontend
     schedule:
       interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
     open-pull-requests-limit: 5
     ignore:
       # @vitejs/plugin-react 6.1 only accepts @rolldown/plugin-babel 0.2.x as a peer.
