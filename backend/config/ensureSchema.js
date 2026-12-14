@@ -36,6 +36,10 @@ export async function ensureSchema() {
         );
     }
 
+    if (!columns.some((column) => column.COLUMN_NAME === "token_version")) {
+        await db.query("ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 0");
+    }
+
     for (const sql of TOKEN_TABLES) {
         await db.query(sql);
     }
