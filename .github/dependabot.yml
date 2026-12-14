@@ -11,6 +11,10 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # @vitejs/plugin-react 6.1 only accepts @rolldown/plugin-babel 0.2.x as a peer.
+      - dependency-name: "@rolldown/plugin-babel"
+        versions: [">=0.3.0"]
 
   - package-ecosystem: docker
     directory: /backend
