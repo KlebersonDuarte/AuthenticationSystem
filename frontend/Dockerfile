@@ -1,7 +1,7 @@
 # ---- AuthenticationSystem frontend (Vite build served by nginx) ----
 
 # 1) Build the static files
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
